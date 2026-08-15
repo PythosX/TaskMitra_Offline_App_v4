@@ -1,0 +1,65 @@
+name: Build TaskMitra APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.7"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Download offline Indian-English Vosk model
+        shell: bash
+        run: |
+          set -e
+
+          mkdir -p app/src/main/assets
+
+          curl -fL \
+            -o /tmp/vosk-model.zip \
+            https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip
+
+          rm -rf /tmp/vosk
+          mkdir -p /tmp/vosk
+
+          unzip -q /tmp/vosk-model.zip -d /tmp/vosk
+
+          rm -rf app/src/main/assets/model
+          mv /tmp/vosk/vosk-model-small-en-in-0.4 app/src/main/assets/model
+
+          # Vosk Android StorageService requires a uuid file for
+          # model unpacking/version detection.
+          printf 'en-in-small-0.4-v1\n' > app/src/main/assets/model/uuid
+
+          echo "Vosk model installed:"
+          du -sh app/src/main/assets/model
+          test -f app/src/main/assets/model/uuid
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PythosX-TaskMitra-Offline-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
