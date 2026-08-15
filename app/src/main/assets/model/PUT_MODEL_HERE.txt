@@ -1,0 +1,3 @@
+GitHub Actions replaces this placeholder with the Vosk Indian-English model during the build.
+
+Do not delete the assets/model directory.
